@@ -4,21 +4,19 @@ struct SmartDeviceView: View {
     @Binding var device: SmartDevice
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(spacing: AppSpacing.md) {
             iconHeader
             deviceInfo
             control
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 230)
-        .background(cardBackground)
-        .overlay(cardBorder)
-        .shadow(color: shadowColor, radius: 8, y: 4)
+        .appCard(gradient: deviceGradient, shadowColor: shadowColor)
     }
     
     // MARK: - Icon Header
     private var iconHeader: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: AppSpacing.md) {
             ZStack {
                 Circle()
                     .fill(deviceGradient)
@@ -29,15 +27,16 @@ struct SmartDeviceView: View {
                 Image(systemName: device.type.iconName)
                     .font(.system(size: 28))
                     .foregroundStyle(deviceGradient)
+                    .symbolEffect(.pulse, isActive: device.isOn)
             }
         }
     }
     
     // MARK: - Device Info
     private var deviceInfo: some View {
-        VStack(spacing: 4) {
+        VStack(spacing: AppSpacing.xs) {
             Text(device.name)
-                .font(.headline)
+                .font(AppTypography.headline)
                 .fontWeight(.semibold)
                 .foregroundStyle(Color.primary)
                 .lineLimit(1)
@@ -47,65 +46,66 @@ struct SmartDeviceView: View {
                 Text("•")
                 Text(device.type.rawValue)
             }
-            .font(.caption)
+            .font(AppTypography.caption1)
             .foregroundStyle(Color.secondary)
         }
-    }
-
-    // MARK: - Background & Border
-    private var cardBackground: some View {
-        RoundedRectangle(cornerRadius: 16)
-            .fill(.ultraThinMaterial)
-            .overlay(
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(deviceGradient.opacity(0.08))
-            )
-    }
-    
-    private var cardBorder: some View {
-        RoundedRectangle(cornerRadius: 16)
-            .stroke(deviceGradient.opacity(0.3), lineWidth: 1)
     }
 
     // MARK: - Controls
     @ViewBuilder
     private var control: some View {
         switch device.type {
-        case .light, .camera, .speaker, .gameConsole:
-            VStack(spacing: 8) {
+        case .light, .camera, .speaker, .gameConsole, .entertainment:
+            // ✅ BEHOBEN: Duplikates Icon entfernt
+            VStack(spacing: AppSpacing.sm) {
                 Toggle("", isOn: $device.isOn)
                     .labelsHidden()
                     .tint(Color.appTeal)
                 
                 HStack(spacing: 6) {
                     Image(systemName: "bolt.fill")
-                        .font(.caption2)
+                        .font(AppTypography.caption2)
                         .foregroundStyle(LinearGradient.heatingGradient)
+                        .symbolEffect(.pulse, isActive: device.isOn && device.powerUsage > 0)
+                    
                     Text("\(device.powerUsage) W")
-                        .font(.caption)
+                        .font(AppTypography.caption1)
                         .fontWeight(.medium)
                         .foregroundStyle(LinearGradient.heatingGradient)
                         .monospacedDigit()
                 }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(device.name), \(device.isOn ? "eingeschaltet" : "ausgeschaltet"), \(device.powerUsage) Watt")
+            .accessibilityAddTraits(.isButton)
 
         case .thermostat:
-            VStack(spacing: 8) {
+            VStack(spacing: AppSpacing.sm) {
                 Toggle("", isOn: $device.isOn)
                     .labelsHidden()
                     .tint(Color.appTeal)
                 
                 Slider(value: $device.temperature, in: 15...30, step: 1)
                     .tint(device.temperature > 23 ? .orange : .blue)
+                    .accessibilityLabel("Temperatur einstellen")
+                    .accessibilityValue("\(Int(device.temperature)) Grad Celsius")
                 
                 HStack(spacing: 6) {
-                    Image(systemName: "bolt.fill")
-                        .font(.caption2)
+                    Image(systemName: "thermometer.medium")
+                        .font(AppTypography.caption2)
                         .foregroundStyle(LinearGradient.heatingGradient)
-                    Text(device.isOn ? "\(device.powerUsage) W" : "0 W")
-                        .font(.caption)
+                    
+                    Text("\(Int(device.temperature))°C")
+                        .font(AppTypography.caption1)
                         .fontWeight(.medium)
                         .foregroundStyle(LinearGradient.heatingGradient)
+                        .monospacedDigit()
+                    
+                    Spacer()
+                    
+                    Text(device.isOn ? "\(device.powerUsage) W" : "0 W")
+                        .font(AppTypography.caption2)
+                        .foregroundStyle(Color.secondary)
                         .monospacedDigit()
                 }
             }
@@ -116,12 +116,13 @@ struct SmartDeviceView: View {
                     device.isLocked.toggle()
                 }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: AppSpacing.sm) {
                     Image(systemName: device.isLocked ? "lock.fill" : "lock.open.fill")
+                        .symbolEffect(.bounce, value: device.isLocked)
                     Text(device.isLocked ? "Verriegelt" : "Öffnen")
                         .fontWeight(.semibold)
                 }
-                .font(.subheadline)
+                .font(AppTypography.subheadline)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
@@ -129,30 +130,35 @@ struct SmartDeviceView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(device.isLocked ? "Tür verriegelt. Tippen zum Öffnen" : "Tür geöffnet. Tippen zum Verriegeln")
 
         case .plantSensor:
             VStack(spacing: 6) {
                 HStack {
                     Image(systemName: "drop.fill")
-                        .font(.caption2)
+                        .font(AppTypography.caption2)
                         .foregroundStyle(LinearGradient.waterGradient)
                     ProgressView(value: device.moisture)
                         .tint(device.moisture > 0.7 ? .green : device.moisture > 0.4 ? .orange : .red)
                     Text("\(Int(device.moisture * 100))%")
-                        .font(.caption2)
+                        .font(AppTypography.caption2)
                         .monospacedDigit()
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Feuchtigkeit \(Int(device.moisture * 100)) Prozent")
                 
                 HStack {
                     Image(systemName: "sun.max.fill")
-                        .font(.caption2)
+                        .font(AppTypography.caption2)
                         .foregroundStyle(LinearGradient.solarGradient)
                     ProgressView(value: device.lightLevel)
                         .tint(.yellow)
                     Text("\(Int(device.lightLevel * 100))%")
-                        .font(.caption2)
+                        .font(AppTypography.caption2)
                         .monospacedDigit()
                 }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Lichtstärke \(Int(device.lightLevel * 100)) Prozent")
             }
 
         case .waterValve:
@@ -161,12 +167,13 @@ struct SmartDeviceView: View {
                     device.waterFlow.toggle()
                 }
             } label: {
-                HStack(spacing: 8) {
+                HStack(spacing: AppSpacing.sm) {
                     Image(systemName: device.waterFlow ? "drop.fill" : "drop")
+                        .symbolEffect(.pulse, isActive: device.waterFlow)
                     Text(device.waterFlow ? "Läuft" : "Starten")
                         .fontWeight(.semibold)
                 }
-                .font(.subheadline)
+                .font(AppTypography.subheadline)
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 10)
@@ -174,20 +181,21 @@ struct SmartDeviceView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 10))
             }
             .buttonStyle(.plain)
+            .accessibilityLabel(device.waterFlow ? "Wasser läuft. Tippen zum Stoppen" : "Wasser gestoppt. Tippen zum Starten")
 
         case .roboVacuum:
-            VStack(spacing: 8) {
+            VStack(spacing: AppSpacing.sm) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         device.isOn.toggle()
                     }
                 } label: {
-                    HStack(spacing: 8) {
+                    HStack(spacing: AppSpacing.sm) {
                         Image(systemName: device.isOn ? "pause.circle.fill" : "play.circle.fill")
                         Text(device.isOn ? "Pause" : "Start")
                             .fontWeight(.semibold)
                     }
-                    .font(.subheadline)
+                    .font(AppTypography.subheadline)
                     .foregroundStyle(.white)
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 8)
@@ -195,17 +203,41 @@ struct SmartDeviceView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 .buttonStyle(.plain)
+                .accessibilityLabel(device.isOn ? "Saugroboter pausieren" : "Saugroboter starten")
 
                 HStack {
                     Image(systemName: "battery.100")
-                        .font(.caption2)
+                        .font(AppTypography.caption2)
                     ProgressView(value: device.battery)
                         .tint(device.battery > 0.3 ? .green : .red)
                     Text("\(Int(device.battery * 100))%")
-                        .font(.caption2)
+                        .font(AppTypography.caption2)
+                        .monospacedDigit()
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("Akkustand \(Int(device.battery * 100)) Prozent")
+            }
+
+        case .householdAppliances:
+            VStack(spacing: AppSpacing.sm) {
+                Toggle("Start", isOn: $device.isOn)
+                    .tint(.orange)
+                    .font(AppTypography.subheadline)
+                
+                HStack(spacing: 6) {
+                    Image(systemName: "bolt.fill")
+                        .font(AppTypography.caption2)
+                        .foregroundStyle(.orange)
+                        .symbolEffect(.pulse, isActive: device.isOn)
+                    Text("\(device.powerUsage) W")
+                        .font(AppTypography.caption1)
+                        .fontWeight(.medium)
+                        .foregroundStyle(.orange)
                         .monospacedDigit()
                 }
             }
+            .accessibilityElement(children: .combine)
+            .accessibilityLabel("\(device.name), \(device.isOn ? "in Betrieb" : "ausgeschaltet"), \(device.powerUsage) Watt")
         }
     }
 
@@ -218,7 +250,7 @@ struct SmartDeviceView: View {
             return device.isOn ? LinearGradient.heatingGradient : LinearGradient(colors: [.gray], startPoint: .leading, endPoint: .trailing)
         case .lock:
             return device.isLocked ? LinearGradient.coralGradient : LinearGradient.autarkieGradient
-        case .camera, .speaker, .gameConsole:
+        case .camera, .speaker, .gameConsole, .entertainment:
             return device.isOn ? LinearGradient.primaryGradient : LinearGradient(colors: [.gray], startPoint: .leading, endPoint: .trailing)
         case .plantSensor:
             return LinearGradient.autarkieGradient
@@ -226,25 +258,29 @@ struct SmartDeviceView: View {
             return device.waterFlow ? LinearGradient.waterGradient : LinearGradient(colors: [.gray], startPoint: .leading, endPoint: .trailing)
         case .roboVacuum:
             return device.isOn ? LinearGradient.heatingGradient : LinearGradient(colors: [.gray], startPoint: .leading, endPoint: .trailing)
+        case .householdAppliances:
+            return device.isOn ? LinearGradient.heatingGradient : LinearGradient(colors: [.gray], startPoint: .leading, endPoint: .trailing)
         }
     }
 
     private var shadowColor: Color {
         switch device.type {
         case .light:
-            return device.isOn ? .yellow.opacity(0.15) : .gray.opacity(0.08)
+            return device.isOn ? .yellow : .clear
         case .thermostat:
-            return device.isOn ? .orange.opacity(0.15) : .gray.opacity(0.08)
+            return device.isOn ? .orange : .clear
         case .lock:
-            return device.isLocked ? .red.opacity(0.15) : .green.opacity(0.15)
-        case .camera, .speaker, .gameConsole:
-            return device.isOn ? Color.appTeal.opacity(0.15) : .gray.opacity(0.08)
+            return device.isLocked ? .red : .green
+        case .camera, .speaker, .gameConsole, .entertainment:
+            return device.isOn ? Color.appTeal : .clear
         case .plantSensor:
-            return .green.opacity(0.15)
+            return .green
         case .waterValve:
-            return device.waterFlow ? .blue.opacity(0.15) : .gray.opacity(0.08)
+            return device.waterFlow ? .blue : .clear
         case .roboVacuum:
-            return device.isOn ? .orange.opacity(0.15) : .gray.opacity(0.08)
+            return device.isOn ? .orange : .clear
+        case .householdAppliances:
+            return device.isOn ? .orange : .clear
         }
     }
 }

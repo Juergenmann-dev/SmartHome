@@ -25,9 +25,10 @@ extension LinearGradient {
         )
     }
     
+    // ✅ BEHOBEN: Ungültiger RGB-Wert korrigiert
     static var stromGradient: LinearGradient {
         LinearGradient(
-            colors: [Color.yellow.opacity(0.8), Color(red: 1.0, green: 0.95, blue: 0.2)],
+            colors: [Color.yellow, Color.red],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
         )
@@ -96,4 +97,54 @@ struct AppRadius {
     static let lg: CGFloat = 16
     static let xl: CGFloat = 20
     static let xxl: CGFloat = 24
+}
+
+// MARK: - ✅ NEU: Wiederverwendbare Card-Komponente
+struct AppCard<Content: View>: View {
+    let gradient: LinearGradient
+    let cornerRadius: CGFloat
+    let shadowColor: Color
+    let content: Content
+    
+    init(
+        gradient: LinearGradient = LinearGradient.primaryGradient,
+        cornerRadius: CGFloat = 16,
+        shadowColor: Color = .clear,
+        @ViewBuilder content: () -> Content
+    ) {
+        self.gradient = gradient
+        self.cornerRadius = cornerRadius
+        self.shadowColor = shadowColor
+        self.content = content()
+    }
+    
+    var body: some View {
+        content
+            .background(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: cornerRadius)
+                            .fill(gradient.opacity(0.1))
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius)
+                    .stroke(gradient.opacity(0.3), lineWidth: 1)
+            )
+            .shadow(color: shadowColor.opacity(0.15), radius: 8, y: 4)
+    }
+}
+
+// MARK: - View Extension für einfachere Verwendung
+extension View {
+    func appCard(
+        gradient: LinearGradient = LinearGradient.primaryGradient,
+        cornerRadius: CGFloat = 16,
+        shadowColor: Color = .clear
+    ) -> some View {
+        AppCard(gradient: gradient, cornerRadius: cornerRadius, shadowColor: shadowColor) {
+            self
+        }
+    }
 }

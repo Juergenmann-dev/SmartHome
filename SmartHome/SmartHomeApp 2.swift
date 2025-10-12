@@ -1,7 +1,7 @@
 import SwiftUI
 
 @main
-struct smart_3App: App {
+struct SmartesErwachen: App {
     @StateObject private var stats = StatisticManager()
     @State private var devices: [SmartDevice] = []
 

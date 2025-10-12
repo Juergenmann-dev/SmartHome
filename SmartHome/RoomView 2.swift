@@ -22,26 +22,95 @@ struct RoomView: View {
     }
     
     private var header: some View {
-        HStack {
-            Text("Hausübersicht")
-                .font(.headline)
-                .fontWeight(.semibold)
-            Spacer()
-            Button {
-                withAnimation(.easeInOut(duration: 0.3)) {
-                    isShowing = false
+        VStack(spacing: 0) {
+            HStack {
+                Text("Hausübersicht")
+                    .font(.headline)
+                    .fontWeight(.semibold)
+                Spacer()
+                Button {
+                    withAnimation(.easeInOut(duration: 0.3)) {
+                        isShowing = false
+                    }
+                } label: {
+                    Image(systemName: "xmark.circle.fill")
+                        .font(.title3)
+                        .foregroundStyle(.secondary)
+                        .symbolRenderingMode(.hierarchical)
                 }
-            } label: {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .symbolRenderingMode(.hierarchical)
+                .accessibilityLabel("Schließen")
             }
-            .accessibilityLabel("Schließen")
+            .padding()
+            
+            // Raumtemperatur-Gauge wenn Raum ausgewählt
+            if selectedRoom != "Wohnzimmer" || !selectedRoom.isEmpty {
+                roomTemperatureGauge
+                    .padding(.horizontal)
+                    .padding(.bottom, 12)
+            }
         }
-        .padding()
         .background(Color(.systemBackground))
     }
+        // MARK: - Raumtemperatur Gauge
+        private var roomTemperatureGauge: some View {
+            let roomDevices = devices.filter { $0.room == selectedRoom }
+            let thermostats = roomDevices.filter { $0.type == .thermostat }
+            let avgTemp = thermostats.isEmpty ? 20.0 : thermostats.map { $0.temperature }.reduce(0, +) / Double(thermostats.count)
+            
+            return VStack(spacing: 8) {
+                HStack {
+                    Image(systemName: "thermometer.medium")
+                        .foregroundStyle(LinearGradient.heatingGradient)
+                    Text("Raumtemperatur")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Text(selectedRoom)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                
+                Gauge(value: avgTemp, in: 15...30) {
+                    Text("\(Int(avgTemp))°C")
+                        .font(.caption2)
+                        .fontWeight(.semibold)
+                } currentValueLabel: {
+                    Text("\(Int(avgTemp))°")
+                        .font(.title3)
+                        .fontWeight(.bold)
+                        .foregroundStyle(
+                            avgTemp < 18 ? LinearGradient.waterGradient :
+                            avgTemp < 22 ? LinearGradient.autarkieGradient :
+                            LinearGradient.heatingGradient
+                        )
+                }
+                .gaugeStyle(.accessoryCircularCapacity)
+                .tint(
+                    Gradient(colors: [
+                        .blue,
+                        .cyan,
+                        .green,
+                        .yellow,
+                        .orange,
+                        .red
+                    ])
+                )
+                .scaleEffect(0.8)
+            }
+            .padding(12)
+            .background(
+                RoundedRectangle(cornerRadius: 12)
+                    .fill(.ultraThinMaterial)
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 12)
+                            .fill(LinearGradient.heatingGradient.opacity(0.08))
+                    )
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 12)
+                    .stroke(LinearGradient.heatingGradient.opacity(0.3), lineWidth: 1)
+            )
+        }
     
     private var housePlan: some View {
         VStack(spacing: 12) {
@@ -733,7 +802,8 @@ struct RoomView: View {
                 .font(.system(size: 10))
                 .foregroundStyle(isActive ? iconColor(for: device) : Color(.systemGray3))
                 .symbolRenderingMode(.hierarchical)
-        }
+                .symbolEffect(.pulse, isActive: isActive)
+                        .symbolEffect(.variableColor, isActive: isActive && (device.type == .light || device.type == .waterValve))        }
     }
     
     private func iconColor(for device: SmartDevice) -> Color {
@@ -756,6 +826,10 @@ struct RoomView: View {
             return .purple
         case .roboVacuum:
             return .orange
+            case .householdAppliances:
+                return .purple
+            case . entertainment:
+                return .purple
         }
     }
 }

@@ -22,6 +22,7 @@ struct StatistikView: View {
                 
                 ScrollView {
                     VStack(spacing: 20) {
+                        simulationTimeCard
                         energieÜbersicht
                         autarkieSpeicher
                         energieCharts
@@ -33,6 +34,104 @@ struct StatistikView: View {
             .navigationBarTitleDisplayMode(.inline)
         }
         .navigationViewStyle(.stack)
+    }
+    
+    // MARK: - Simulierte Zeit Card
+    private var simulationTimeCard: some View {
+        HStack(spacing: 16) {
+            // Icon mit Animation
+            ZStack {
+                Circle()
+                    .fill(stats.acceleratedMode ? LinearGradient.heatingGradient : LinearGradient.primaryGradient)
+                    .frame(width: 60, height: 60)
+                    .blur(radius: 12)
+                    .opacity(0.4)
+                
+                Image(systemName: stats.acceleratedMode ? "hare.fill" : "clock.fill")
+                    .font(.system(size: 28))
+                    .foregroundStyle(stats.acceleratedMode ? LinearGradient.heatingGradient : LinearGradient.primaryGradient)
+                    .symbolEffect(.pulse, options: .repeating, value: stats.acceleratedMode)
+            }
+            
+            // Zeit Info
+            VStack(alignment: .leading, spacing: 4) {
+                Text(stats.simulatedTimeString)
+                    .font(.title2)
+                    .fontWeight(.bold)
+                    .foregroundStyle(LinearGradient.primaryGradient)
+                    .monospacedDigit()
+                
+                HStack(spacing: 8) {
+                    Text(stats.simulatedDayString)
+                        .font(.subheadline)
+                        .foregroundStyle(Color.secondary)
+                    
+                    if stats.acceleratedMode {
+                        HStack(spacing: 4) {
+                            Image(systemName: "forward.fill")
+                                .font(.caption2)
+                            Text("144x schneller")
+                                .font(.caption2)
+                        }
+                        .foregroundStyle(LinearGradient.heatingGradient)
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 4)
+                        .background(
+                            Capsule()
+                                .fill(.ultraThinMaterial)
+                                .overlay(
+                                    Capsule()
+                                        .fill(LinearGradient.heatingGradient.opacity(0.12))
+                                )
+                        )
+                        .overlay(
+                            Capsule()
+                                .stroke(LinearGradient.heatingGradient.opacity(0.3), lineWidth: 1)
+                        )
+                    }
+                }
+            }
+            
+            Spacer()
+            
+            // Toggle Button
+            Button {
+                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                    stats.toggleAcceleratedMode()
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .overlay(
+                            Circle()
+                                .fill(stats.acceleratedMode ? LinearGradient.heatingGradient.opacity(0.15) : LinearGradient.primaryGradient.opacity(0.15))
+                        )
+                        .frame(width: 50, height: 50)
+                    
+                    Image(systemName: stats.acceleratedMode ? "pause.circle.fill" : "play.circle.fill")
+                        .font(.system(size: 28))
+                        .foregroundStyle(stats.acceleratedMode ? LinearGradient.heatingGradient : LinearGradient.autarkieGradient)
+                        .symbolRenderingMode(.hierarchical)
+                }
+            }
+            .accessibilityLabel(stats.acceleratedMode ? "Simulation pausieren" : "Simulation starten")
+        }
+        .padding()
+        .background(
+            RoundedRectangle(cornerRadius: 16)
+                .fill(.ultraThinMaterial)
+                .overlay(
+                    RoundedRectangle(cornerRadius: 16)
+                        .fill(LinearGradient.primaryGradient.opacity(0.08))
+                )
+        )
+        .overlay(
+            RoundedRectangle(cornerRadius: 16)
+                .stroke(LinearGradient.primaryGradient.opacity(0.3), lineWidth: 1)
+        )
+        .shadow(color: (stats.acceleratedMode ? Color.orange : Color.appTeal).opacity(0.15), radius: 8, y: 4)
+        .padding(.horizontal)
     }
     
     // MARK: - Energieübersicht
@@ -118,13 +217,13 @@ struct StatistikView: View {
             HStack {
                 Label(stats.autarkieStatusText, systemImage: "battery.100")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                 Spacer()
                 Text(String(format: "%.2f / %.2f kWh",
                             stats.currentAutarkieLevel,
                             stats.maxAutarkieCapacity))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                     .monospacedDigit()
             }
             
@@ -132,7 +231,7 @@ struct StatistikView: View {
                 HStack {
                     Text("Speichergröße")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.secondary)
                     Spacer()
                     Text(String(format: "%.0f kWh", stats.maxAutarkieCapacity))
                         .font(.subheadline)
@@ -208,7 +307,7 @@ struct StatistikView: View {
             VStack(spacing: 4) {
                 Text(title)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.secondary)
                 Text(String(format: "%.0f %@", value, unit))
                     .font(.headline)
                     .fontWeight(.bold)

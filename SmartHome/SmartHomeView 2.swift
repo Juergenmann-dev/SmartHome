@@ -34,7 +34,7 @@ struct SmartHomeView: View {
                 .ignoresSafeArea()
                 
                 ScrollView {
-                    VStack(spacing: 20) {
+                    VStack(spacing: AppSpacing.xl) {
                         consumptionHeader
                         roomSelector
                         addSection
@@ -55,11 +55,11 @@ struct SmartHomeView: View {
             .onReceive(timer) { _ in
                 updateValues()
             }
-            .onChange(of: sharedDevices.map { "\($0.id)-\($0.isOn)-\($0.waterFlow)" }.joined()) { _ in
+            .onChange(of: sharedDevices.map { "\($0.id)-\($0.isOn)-\($0.waterFlow)" }.joined()) {
                 updateImmediately()
             }
-            .onChange(of: sharedDevices.first(where: { $0.name == "Haustür" })?.isLocked) { oldValue, newValue in
-                if newValue == false {
+            .onChange(of: sharedDevices.first(where: { $0.name == "Haustür" })?.isLocked) { isLocked in
+                if isLocked == false {
                     heizungenAufKomforttemperatur()
                 }
             }
@@ -78,8 +78,8 @@ struct SmartHomeView: View {
         let ausSpeicher = min(speicherVerfuegbar, nachSolar)
         let gekauft = max(0, verbrauch - ausSolar - ausSpeicher)
         
-        return VStack(spacing: 12) {
-            HStack(spacing: 12) {
+        return VStack(spacing: AppSpacing.md) {
+            HStack(spacing: AppSpacing.md) {
                 energyMiniCard(
                     icon: "sun.max.fill",
                     title: "Solar",
@@ -95,7 +95,7 @@ struct SmartHomeView: View {
                 )
             }
             
-            HStack(spacing: 12) {
+            HStack(spacing: AppSpacing.md) {
                 energyMiniCard(
                     icon: "bolt.batteryblock.fill",
                     title: "Speicher",
@@ -115,7 +115,7 @@ struct SmartHomeView: View {
     }
     
     private func energyMiniCard(icon: String, title: String, value: String, gradient: LinearGradient) -> some View {
-        VStack(spacing: 8) {
+        VStack(spacing: AppSpacing.sm) {
             ZStack {
                 Circle()
                     .fill(gradient)
@@ -127,38 +127,30 @@ struct SmartHomeView: View {
                     .font(.title3)
                     .foregroundStyle(gradient)
                     .symbolRenderingMode(.hierarchical)
+                    .symbolEffect(.pulse, options: .repeating)
             }
             
             Text(title)
-                .font(.caption2)
+                .font(AppTypography.caption2)
                 .foregroundStyle(Color.secondary)
             
             Text(value)
-                .font(.subheadline)
+                .font(AppTypography.subheadline)
                 .fontWeight(.bold)
                 .foregroundStyle(gradient)
                 .monospacedDigit()
         }
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(
-            RoundedRectangle(cornerRadius: 12)
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 12)
-                        .fill(gradient.opacity(0.1))
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .stroke(gradient.opacity(0.3), lineWidth: 1)
-        )
+        .padding(.vertical, AppSpacing.md)
+        .appCard(gradient: gradient)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(title): \(value)")
     }
     
     // MARK: - Raumwahl (Modern)
     private var roomSelector: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
+            HStack(spacing: AppSpacing.md) {
                 ForEach(rooms, id: \.self) { room in
                     Button {
                         withAnimation(.easeInOut(duration: 0.2)) {
@@ -166,10 +158,10 @@ struct SmartHomeView: View {
                         }
                     } label: {
                         Text(room)
-                            .font(.subheadline)
+                            .font(AppTypography.subheadline)
                             .fontWeight(selectedRoom == room ? .semibold : .regular)
-                            .padding(.vertical, 8)
-                            .padding(.horizontal, 16)
+                            .padding(.vertical, AppSpacing.sm)
+                            .padding(.horizontal, AppSpacing.lg)
                             .background(
                                 Capsule()
                                     .fill(selectedRoom == room ? LinearGradient.primaryGradient : LinearGradient(colors: [Color(.secondarySystemBackground)], startPoint: .leading, endPoint: .trailing))
@@ -187,8 +179,8 @@ struct SmartHomeView: View {
     
     // MARK: - Gerät hinzufügen (Modern)
     private var addSection: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 12) {
+        VStack(spacing: AppSpacing.md) {
+            HStack(spacing: AppSpacing.md) {
                 ZStack {
                     Circle()
                         .fill(LinearGradient.primaryGradient)
@@ -202,7 +194,7 @@ struct SmartHomeView: View {
                 
                 TextField("Neues Gerät", text: $inputText)
                     .textFieldStyle(.plain)
-                    .padding(12)
+                    .padding(AppSpacing.md)
                     .background(
                         RoundedRectangle(cornerRadius: 10)
                             .fill(Color(.tertiarySystemBackground))
@@ -213,6 +205,7 @@ struct SmartHomeView: View {
                             addDevice()
                         }
                     }
+                    .accessibilityLabel("Gerätename eingeben")
                 
                 Button(action: addDevice) {
                     Image(systemName: "plus.circle.fill")
@@ -222,6 +215,7 @@ struct SmartHomeView: View {
                 }
                 .disabled(inputText.isEmpty)
                 .accessibilityLabel("Gerät hinzufügen")
+                .accessibilityHint(inputText.isEmpty ? "Geben Sie zuerst einen Namen ein" : "Fügt \(inputText) als \(selectedType.rawValue) im \(selectedRoom) hinzu")
             }
             
             Picker("Gerätetyp", selection: $selectedType) {
@@ -235,18 +229,7 @@ struct SmartHomeView: View {
             .accessibilityLabel("Gerätetyp auswählen")
         }
         .padding()
-        .background(
-            RoundedRectangle(cornerRadius: 16)
-                .fill(.ultraThinMaterial)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(LinearGradient.primaryGradient.opacity(0.05))
-                )
-        )
-        .overlay(
-            RoundedRectangle(cornerRadius: 16)
-                .stroke(LinearGradient.primaryGradient.opacity(0.2), lineWidth: 1)
-        )
+        .appCard(gradient: LinearGradient.primaryGradient)
         .padding(.horizontal)
     }
     
@@ -258,10 +241,10 @@ struct SmartHomeView: View {
         }
     }
     
-    // MARK: - Layout-Umschalter (Modern) - BEHOBEN
+    // MARK: - Layout-Umschalter (Modern) - ✅ BEHOBEN
     private var layoutSwitch: some View {
         HStack {
-            HStack(spacing: 12) {
+            HStack(spacing: AppSpacing.md) {
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         showGrid = false
@@ -269,7 +252,7 @@ struct SmartHomeView: View {
                 } label: {
                     Image(systemName: "list.bullet")
                         .font(.title3)
-                        .foregroundStyle(showGrid ? AnyShapeStyle(Color.secondary) : AnyShapeStyle(LinearGradient.primaryGradient))
+                        .foregroundColor(showGrid ? .secondary : .teal)
                         .frame(width: 44, height: 44)
                         .background(
                             Circle()
@@ -277,6 +260,7 @@ struct SmartHomeView: View {
                         )
                 }
                 .accessibilityLabel("Listenansicht")
+                .accessibilityAddTraits(showGrid ? [] : [.isSelected])
                 
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
@@ -285,7 +269,7 @@ struct SmartHomeView: View {
                 } label: {
                     Image(systemName: "square.grid.2x2")
                         .font(.title3)
-                        .foregroundStyle(showGrid ? AnyShapeStyle(LinearGradient.primaryGradient) : AnyShapeStyle(Color.secondary))
+                        .foregroundColor(showGrid ? .teal : .secondary)
                         .frame(width: 44, height: 44)
                         .background(
                             Circle()
@@ -293,80 +277,79 @@ struct SmartHomeView: View {
                         )
                 }
                 .accessibilityLabel("Rasteransicht")
+                .accessibilityAddTraits(showGrid ? [.isSelected] : [])
             }
             
             Spacer()
             
             Text(showGrid ? "Raster" : "Liste")
-                .font(.subheadline)
+                .font(AppTypography.subheadline)
                 .foregroundStyle(Color.secondary)
         }
         .padding(.horizontal)
     }
     
-    // MARK: - Geräteliste
+    // MARK: - Geräteliste - ✅ BEHOBEN: Index-Safety
     @ViewBuilder
     private var deviceList: some View {
-        let filteredDevices = sharedDevices.enumerated().filter { $0.element.room == selectedRoom }
+        let filteredDevices = sharedDevices.filter { $0.room == selectedRoom }
         
         if filteredDevices.isEmpty {
-            VStack(spacing: 12) {
+            VStack(spacing: AppSpacing.md) {
                 Image(systemName: "antenna.radiowaves.left.and.right.slash")
                     .font(.system(size: 48))
                     .foregroundStyle(LinearGradient.primaryGradient.opacity(0.5))
                 Text("Keine Geräte")
-                    .font(.headline)
+                    .font(AppTypography.headline)
                 Text("Fügen Sie ein Gerät für \(selectedRoom) hinzu")
-                    .font(.subheadline)
+                    .font(AppTypography.subheadline)
                     .foregroundStyle(Color.secondary)
                     .multilineTextAlignment(.center)
             }
             .padding()
             .frame(maxWidth: .infinity)
         } else if showGrid {
-            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 16) {
-                ForEach(filteredDevices, id: \.element.id) { index, _ in
-                    SmartDeviceView(device: $sharedDevices[index])
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    if index < sharedDevices.count {
-                                        sharedDevices.remove(at: index)
+            LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: AppSpacing.lg) {
+                ForEach(filteredDevices) { device in
+                    if let deviceIndex = sharedDevices.firstIndex(where: { $0.id == device.id }) {
+                        SmartDeviceView(device: $sharedDevices[deviceIndex])
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        sharedDevices.removeAll { $0.id == device.id }
                                     }
+                                } label: {
+                                    Label("Löschen", systemImage: "trash")
                                 }
-                            } label: {
-                                Label("Löschen", systemImage: "trash")
                             }
-                        }
+                    }
                 }
             }
             .padding(.horizontal)
         } else {
-            VStack(spacing: 12) {
-                ForEach(filteredDevices, id: \.element.id) { index, _ in
-                    SmartDeviceView(device: $sharedDevices[index])
-                        .contextMenu {
-                            Button(role: .destructive) {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    if index < sharedDevices.count {
-                                        sharedDevices.remove(at: index)
+            VStack(spacing: AppSpacing.md) {
+                ForEach(filteredDevices) { device in
+                    if let deviceIndex = sharedDevices.firstIndex(where: { $0.id == device.id }) {
+                        SmartDeviceView(device: $sharedDevices[deviceIndex])
+                            .contextMenu {
+                                Button(role: .destructive) {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        sharedDevices.removeAll { $0.id == device.id }
                                     }
+                                } label: {
+                                    Label("Löschen", systemImage: "trash")
                                 }
-                            } label: {
-                                Label("Löschen", systemImage: "trash")
                             }
-                        }
-                        .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) {
-                                withAnimation(.easeInOut(duration: 0.2)) {
-                                    if index < sharedDevices.count {
-                                        sharedDevices.remove(at: index)
+                            .swipeActions(edge: .trailing) {
+                                Button(role: .destructive) {
+                                    withAnimation(.easeInOut(duration: 0.2)) {
+                                        sharedDevices.removeAll { $0.id == device.id }
                                     }
+                                } label: {
+                                    Label("Löschen", systemImage: "trash")
                                 }
-                            } label: {
-                                Label("Löschen", systemImage: "trash")
                             }
-                        }
+                    }
                 }
             }
             .padding(.horizontal)
@@ -375,21 +358,10 @@ struct SmartHomeView: View {
     
     // MARK: - Hausübersicht
     private var roomToggle: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: AppSpacing.md) {
             Toggle("Hausübersicht anzeigen", isOn: $showRooms)
                 .padding()
-                .background(
-                    RoundedRectangle(cornerRadius: 16)
-                        .fill(.ultraThinMaterial)
-                        .overlay(
-                            RoundedRectangle(cornerRadius: 16)
-                                .fill(LinearGradient.primaryGradient.opacity(0.05))
-                        )
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: 16)
-                        .stroke(LinearGradient.primaryGradient.opacity(0.2), lineWidth: 1)
-                )
+                .appCard(gradient: LinearGradient.primaryGradient)
                 .tint(Color.appTeal)
                 .padding(.horizontal)
             
@@ -528,7 +500,7 @@ struct SmartHomeView: View {
         sharedDevices = [
             SmartDevice(name: "Deckenlampe", type: .light, room: "Wohnzimmer", isOn: true, powerUsage: 60),
             SmartDevice(name: "Leselampe", type: .light, room: "Wohnzimmer", isOn: false, powerUsage: 15),
-            SmartDevice(name: "Smart TV", type: .speaker, room: "Wohnzimmer", isOn: false, powerUsage: 120),
+            SmartDevice(name: "Smart TV", type: .entertainment, room: "Wohnzimmer", isOn: false, powerUsage: 120),
             SmartDevice(name: "Soundbar", type: .speaker, room: "Wohnzimmer", isOn: false, powerUsage: 40),
             SmartDevice(name: "Heizung", type: .thermostat, room: "Wohnzimmer", isOn: false, temperature: 22, powerUsage: 120),
             SmartDevice(name: "Terrassentür", type: .lock, room: "Wohnzimmer"),
@@ -536,11 +508,11 @@ struct SmartHomeView: View {
             SmartDevice(name: "Nachttischlampe L", type: .light, room: "Schlafzimmer", isOn: false, powerUsage: 12),
             SmartDevice(name: "Nachttischlampe R", type: .light, room: "Schlafzimmer", isOn: false, powerUsage: 12),
             SmartDevice(name: "Heizung", type: .thermostat, room: "Schlafzimmer", isOn: false, temperature: 20, powerUsage: 100),
-            SmartDevice(name: "RoboVac", type: .roboVacuum, room: "Schlafzimmer", battery: 0.85, powerUsage: 60),
+            SmartDevice(name: "RoboVac", type: .householdAppliances, room: "Schlafzimmer", battery: 0.85, powerUsage: 60),
             SmartDevice(name: "Küchenlampe", type: .light, room: "Küche", isOn: false, powerUsage: 45),
             SmartDevice(name: "Arbeitsplatte LED", type: .light, room: "Küche", isOn: false, powerUsage: 25),
-            SmartDevice(name: "Kühlschrank", type: .speaker, room: "Küche", isOn: true, powerUsage: 150),
-            SmartDevice(name: "Kaffeemaschine", type: .speaker, room: "Küche", isOn: false, powerUsage: 1000),
+            SmartDevice(name: "Kühlschrank", type: .householdAppliances, room: "Küche", isOn: true, powerUsage: 150),
+            SmartDevice(name: "Kaffeemaschine", type: .householdAppliances, room: "Küche", isOn: false, powerUsage: 1000),
             SmartDevice(name: "Heizung", type: .thermostat, room: "Küche", isOn: false, temperature: 21, powerUsage: 80),
             SmartDevice(name: "Deckenlampe", type: .light, room: "Kinderzimmer", isOn: false, powerUsage: 35),
             SmartDevice(name: "Schreibtischlampe", type: .light, room: "Kinderzimmer", isOn: false, powerUsage: 18),
@@ -556,9 +528,9 @@ struct SmartHomeView: View {
             SmartDevice(name: "Haustür", type: .lock, room: "Flur"),
             SmartDevice(name: "Türkamera", type: .camera, room: "Flur", isOn: true, powerUsage: 8),
             SmartDevice(name: "Deckenlampe", type: .light, room: "HWR", isOn: false, powerUsage: 20),
-            SmartDevice(name: "Waschmaschine", type: .speaker, room: "HWR", isOn: false, powerUsage: 2000),
-            SmartDevice(name: "Trockner", type: .speaker, room: "HWR", isOn: false, powerUsage: 2500),
-            SmartDevice(name: "Gefrierschrank", type: .speaker, room: "HWR", isOn: true, powerUsage: 100),
+            SmartDevice(name: "Waschmaschine", type: .householdAppliances, room: "HWR", isOn: false, powerUsage: 2000),
+            SmartDevice(name: "Trockner", type: .householdAppliances, room: "HWR", isOn: false, powerUsage: 2500),
+            SmartDevice(name: "Gefrierschrank", type: .householdAppliances, room: "HWR", isOn: true, powerUsage: 100),
             SmartDevice(name: "Heizung", type: .thermostat, room: "HWR", isOn: false, temperature: 18, powerUsage: 70),
             SmartDevice(name: "Gartentür", type: .lock, room: "HWR"),
             SmartDevice(name: "Außenlampe", type: .light, room: "Garten", isOn: false, powerUsage: 15),

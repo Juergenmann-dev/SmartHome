@@ -10,6 +10,11 @@ class StatisticManager: ObservableObject {
     @Published var waterUsage: Double = 0.0
     @Published var heatingUsage: Double = 0.0
     
+    // MARK: - Simulation
+    @Published var simulatedHour: Double = 6.0 // Startet um 6 Uhr morgens
+    @Published var simulatedDay: Int = 1
+    @Published var acceleratedMode: Bool = true // Beschleunigter Modus an/aus
+    
     // MARK: - Autarkiespeicher
     @Published var currentAutarkieLevel: Double = 8.0
     @Published var maxAutarkieCapacity: Double = 15.0
@@ -76,6 +81,26 @@ class StatisticManager: ObservableObject {
     
     // MARK: - Hauptupdate
     private func updateSimulation() {
+        // Aktualisiere simulierte Zeit (10 Minuten = 1 Tag)
+        // 600 Sekunden / 24 Stunden = 25 Sekunden pro Stunde
+        // Bei 2-Sekunden-Ticks: 0.08 Stunden pro Tick
+        if acceleratedMode {
+            simulatedHour += 0.08
+            
+            // Neuer Tag wenn 24 Uhr erreicht
+            if simulatedHour >= 24.0 {
+                simulatedHour = 0.0
+                simulatedDay += 1
+                
+                // Reset Tageswerte
+                tagesKosten = 0.0
+                tagesEinnahmen = 0.0
+            }
+        } else {
+            // Nutze echte Zeit
+            simulatedHour = Double(Calendar.current.component(.hour, from: Date()))
+        }
+        
         simulateSolarPower()
         simulateConsumption()
         updateAutarkieSpeicher()
@@ -85,19 +110,35 @@ class StatisticManager: ObservableObject {
     
     // MARK: - Solarsimulation
     private func simulateSolarPower() {
-        let hour = Calendar.current.component(.hour, from: Date())
+        let hour = Int(simulatedHour) // Nutze simulierte Zeit
         let base: Double
         
         // Tagesabhängige Solarleistung (realistische Schwankung)
         switch hour {
-        case 6...10:
-            base = Double.random(in: 10000...20000)
-        case 11...15:
-            base = Double.random(in: 20000...30000)
-        case 16...19:
-            base = Double.random(in: 10000...18000)
+        case 0...5:
+            // Nacht - kein Solar
+            base = 0
+        case 6:
+            // Sonnenaufgang - langsam steigend
+            base = Double.random(in: 2000...5000)
+        case 7...9:
+            // Morgen - steigend
+            base = Double.random(in: 8000...15000)
+        case 10...14:
+            // Mittag - Maximum
+            base = Double.random(in: 22000...30000)
+        case 15...17:
+            // Nachmittag - fallend
+            base = Double.random(in: 12000...20000)
+        case 18:
+            // Abend - stark fallend
+            base = Double.random(in: 3000...8000)
+        case 19:
+            // Sonnenuntergang
+            base = Double.random(in: 500...2000)
         default:
-            base = Double.random(in: 0...2000)
+            // Nacht
+            base = 0
         }
         
         solarPower = base
@@ -116,47 +157,71 @@ class StatisticManager: ObservableObject {
         // heatingUsage bleibt wie es ist (von Geräten gesetzt)
     }
     
-    // MARK: - Autarkie-Speicher aktualisieren
+    // MARK: - Autarkie-Speicher aktualisieren (BEHOBEN + Beschleunigung)
     func updateAutarkieSpeicher() {
         let stromBedarf = powerUsage / 1000 // in kW
         let solarVerfuegbar = solarPower / 1000 // in kW
+        
+        // Beschleunigungsfaktor: 144x im accelerated mode, 1x sonst
+        let speedMultiplier: Double = acceleratedMode ? 144.0 : 1.0
         
         if solarVerfuegbar >= stromBedarf {
             // Solar deckt Verbrauch komplett
             let ueberschuss = solarVerfuegbar - stromBedarf
             
-            // Überschuss lädt Speicher (realistischere Laderate)
-            let gain = ueberschuss * 0.4 // 40% Ladeeffizienz
-            currentAutarkieLevel += gain
-            
+            // Prüfe, ob Speicher voll ist
             if currentAutarkieLevel >= maxAutarkieCapacity {
-                // Speicher voll → Rest ins Netz einspeisen
+                // Speicher ist voll → Gesamter Überschuss wird eingespeist
                 currentAutarkieLevel = maxAutarkieCapacity
-                autarkieStatusText = "Speicher voll – Einspeisung aktiv"
+                autarkieStatusText = "Speicher voll — Einspeisung aktiv"
                 
-                // Einnahmen durch Einspeisung
-                let einspeisungUeberschuss = max(0, ueberschuss)
-                let einnahmen = (einspeisungUeberschuss * einspeiseVerguetung) / 1800
-                tagesEinnahmen += einnahmen
-                monatsEinnahmen += einnahmen
+                // EINNAHMEN durch Einspeisung (pro 2-Sekunden-Tick, mit Beschleunigung)
+                if ueberschuss > 0 {
+                    let einnahmen = (ueberschuss * einspeiseVerguetung * speedMultiplier) / 1800
+                    tagesEinnahmen += einnahmen
+                    monatsEinnahmen += einnahmen
+                }
             } else {
-                autarkieStatusText = "Lädt Speicher mit Solar-Überschuss"
+                // Speicher ist nicht voll → Versuche zu laden
+                let ladekapazitaet = maxAutarkieCapacity - currentAutarkieLevel
+                let gain = (ueberschuss * 0.4 * speedMultiplier) / 1800 // Laderate mit Beschleunigung
+                
+                if gain >= ladekapazitaet {
+                    // Mehr Überschuss als in Speicher passt
+                    currentAutarkieLevel = maxAutarkieCapacity
+                    
+                    // Den Rest, der nicht in Speicher passt, einspeisen
+                    let nichtGespeichert = ueberschuss - (ladekapazitaet / ((0.4 * speedMultiplier) / 1800))
+                    if nichtGespeichert > 0 {
+                        let einnahmen = (nichtGespeichert * einspeiseVerguetung * speedMultiplier) / 1800
+                        tagesEinnahmen += einnahmen
+                        monatsEinnahmen += einnahmen
+                        autarkieStatusText = "Speicher wird voll — Einspeisung beginnt"
+                    } else {
+                        autarkieStatusText = "Speicher fast voll"
+                    }
+                } else {
+                    // Gesamter Überschuss passt in Speicher
+                    currentAutarkieLevel += gain
+                    autarkieStatusText = "Lädt Speicher mit Solar-Überschuss"
+                }
             }
         } else {
             // Solar reicht nicht - prüfe Speicher
             let fehlend = stromBedarf - solarVerfuegbar
             let speicherVerfuegbar = currentAutarkieLevel
+            let entladerate = (fehlend * speedMultiplier) / 1800
             
-            if speicherVerfuegbar >= fehlend {
+            if speicherVerfuegbar >= entladerate {
                 // Speicher kann Differenz decken
-                currentAutarkieLevel -= fehlend
+                currentAutarkieLevel -= entladerate
                 autarkieStatusText = "Versorgt aus Solar + Speicher"
             } else {
                 // Speicher reicht auch nicht → Strom kaufen nötig
                 currentAutarkieLevel = max(0, currentAutarkieLevel - speicherVerfuegbar)
                 
                 if currentAutarkieLevel <= 0 {
-                    autarkieStatusText = "Speicher leer – Strombezug aktiv"
+                    autarkieStatusText = "Speicher leer — Strombezug aktiv"
                 } else {
                     autarkieStatusText = "Nutzt Solar + Speicher + Netz"
                 }
@@ -167,10 +232,13 @@ class StatisticManager: ObservableObject {
         currentAutarkieLevel = max(0, currentAutarkieLevel)
     }
     
-    // MARK: - Kosten / Einnahmen aktualisieren
+    // MARK: - Kosten / Einnahmen aktualisieren (mit Beschleunigung)
     private func updateCosts() {
         let stromBedarf = powerUsage / 1000 // in kW
         let solarVerfuegbar = solarPower / 1000 // in kW
+        
+        // Beschleunigungsfaktor
+        let speedMultiplier: Double = acceleratedMode ? 144.0 : 1.0
         
         // Berechne wie viel Strom wir kaufen müssen
         let stromKosten: Double
@@ -185,22 +253,23 @@ class StatisticManager: ObservableObject {
             // Solar reicht nicht - prüfe Speicher
             let fehlend = stromBedarf - solarVerfuegbar
             let speicherVerfuegbar = currentAutarkieLevel
+            let entladerate = (fehlend * speedMultiplier) / 1800
             
-            if speicherVerfuegbar >= fehlend {
+            if speicherVerfuegbar >= entladerate {
                 // Speicher deckt Differenz = keine Kosten
                 stromKosten = 0
             } else {
                 // Müssen Strom kaufen (fehlend - was Speicher liefern kann)
-                let stromZukauf = fehlend - speicherVerfuegbar
-                stromKosten = (stromZukauf * stromPreis) / 1800
+                let stromZukauf = max(0, fehlend - (speicherVerfuegbar * 1800 / speedMultiplier))
+                stromKosten = (stromZukauf * stromPreis * speedMultiplier) / 1800
             }
         }
         
-        // Heizkosten nur wenn tatsächlich geheizt wird
-        let heizKosten = heatingUsage > 0 ? (heatingUsage * pelletPreis) / 1800 : 0
+        // Heizkosten nur wenn tatsächlich geheizt wird (mit Beschleunigung)
+        let heizKosten = heatingUsage > 0 ? (heatingUsage * pelletPreis * speedMultiplier) / 1800 : 0
         
-        // Wasserkosten nur wenn Wasser läuft
-        let wasserKosten = waterUsage > 0 ? (waterUsage * wasserPreis) / 1800 : 0
+        // Wasserkosten nur wenn Wasser läuft (mit Beschleunigung)
+        let wasserKosten = waterUsage > 0 ? (waterUsage * wasserPreis * speedMultiplier) / 1800 : 0
         
         let gesamtKosten = stromKosten + heizKosten + wasserKosten
         
@@ -299,6 +368,25 @@ class StatisticManager: ObservableObject {
         monatsEinnahmen = 0.0
         monthlyIncomeData.removeAll()
         monthlyCostData.removeAll()
+    }
+    
+    // MARK: - Simulierte Zeit Helper
+    var simulatedTimeString: String {
+        let hour = Int(simulatedHour)
+        let minute = Int((simulatedHour - Double(hour)) * 60)
+        return String(format: "%02d:%02d Uhr", hour, minute)
+    }
+    
+    var simulatedDayString: String {
+        return "Tag \(simulatedDay)"
+    }
+    
+    func toggleAcceleratedMode() {
+        acceleratedMode.toggle()
+        if !acceleratedMode {
+            // Zurück zur echten Zeit
+            simulatedHour = Double(Calendar.current.component(.hour, from: Date()))
+        }
     }
     
     // MARK: - Kostenbilanz Timer starten/stoppen
