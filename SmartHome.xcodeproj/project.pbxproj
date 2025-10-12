@@ -12,7 +12,6 @@
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		12A929192D96AB90000BB331 /* SmartHome */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = SmartHome; sourceTree = "<group>"; };
-		39C18F3B2E9BC10300DD3F71 /* test1 */ = {isa = PBXFileSystemSynchronizedRootGroup; explicitFileTypes = {}; explicitFolders = (); path = test1; sourceTree = "<group>"; };
 /* End PBXFileSystemSynchronizedRootGroup section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -30,7 +29,6 @@
 			isa = PBXGroup;
 			children = (
 				12A929192D96AB90000BB331 /* SmartHome */,
-				39C18F3B2E9BC10300DD3F71 /* test1 */,
 				CE75F2202C8B1486001AD0A3 /* Products */,
 			);
 			sourceTree = "<group>";
