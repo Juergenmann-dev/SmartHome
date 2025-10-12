@@ -1,6 +1,9 @@
 import Foundation
 
 // MARK: - Gerätetypen
+/// Repräsentiert die verschiedenen Typen von Smart-Home-Geräten.
+/// Jeder Fall besitzt ein Icon, eine lesbare Bezeichnung und ein Accessibility-Label.
+/// Diese Enum wird von der `SmartDevice`-Struktur verwendet, um Gerätelogik zu differenzieren.
 enum DeviceType: String, CaseIterable, Identifiable {
     case light = "Licht"
     case thermostat = "Thermostat"
@@ -13,10 +16,13 @@ enum DeviceType: String, CaseIterable, Identifiable {
     case roboVacuum = "Saugroboter"
     case householdAppliances = "Haushaltsgeräte"
     case entertainment = "Unterhaltung"
-
+    
+    /// Eindeutige ID für Identifiable-Protokoll (z. B. für ForEach-Views)
     var id: String { rawValue }
 
-    // Icons für UI (SF Symbols)
+    // MARK: - UI-Darstellung
+    
+    /// SF Symbol-Name für UI-Icons je nach Gerätetyp
     var iconName: String {
         switch self {
         case .light: return "lightbulb.fill"
@@ -33,7 +39,9 @@ enum DeviceType: String, CaseIterable, Identifiable {
         }
     }
 
-    // Accessibility Labels
+    // MARK: - Accessibility
+    
+    /// Sprechbare Gerätebezeichnung für VoiceOver / Barrierefreiheit
     var accessibilityLabel: String {
         switch self {
         case .light: return "Licht"
@@ -52,31 +60,70 @@ enum DeviceType: String, CaseIterable, Identifiable {
 }
 
 // MARK: - SmartDevice
+/// Modellstruktur für ein einzelnes Smart-Home-Gerät.
+/// Enthält alle relevanten Statuswerte, Energieverbrauch, Sensoren und Zustandslogik.
+/// Wird von `SmartHomeView`, `StatusCheckView` etc. genutzt.
 struct SmartDevice: Identifiable {
+    
+    // MARK: - Basisinformationen
+    
+    /// Eindeutige Geräte-ID (UUID)
     let id: UUID
+    
+    /// Anzeigename des Geräts, z. B. "Wohnzimmerlampe"
     var name: String
+    
+    /// Gerätekategorie, z. B. Licht, Kamera, Lautsprecher …
     var type: DeviceType
+    
+    /// Raumbezeichnung, in dem das Gerät steht
     var room: String
 
-    // Hauptstatus
+    // MARK: - Hauptstatus
+    
+    /// Gibt an, ob das Gerät aktiv ist (z. B. eingeschaltet)
     var isOn: Bool
+    
+    /// Spezieller Status für Schlösser (verriegelt / offen)
     var isLocked: Bool
+    
+    /// Aktuelle Temperatur (bei Thermostat-Geräten)
     var temperature: Double
 
-    // Zusatzsensoren
-    var moisture: Double  // Pflanzenfeuchtigkeit (0–1)
-    var lightLevel: Double  // Lichtintensität (0–1)
-    var battery: Double  // Akkustand (0–1)
-    var waterFlow: Bool  // Wasserfluss aktiv/inaktiv
-    var powerUsage: Int  // Aktueller Stromverbrauch in Watt
+    // MARK: - Zusatzsensoren
+    
+    /// Bodenfeuchtigkeit (0.0–1.0), z. B. für Pflanzensensoren
+    var moisture: Double
+    
+    /// Lichtintensität (0.0–1.0), z. B. für Umgebungslichtsensoren
+    var lightLevel: Double
+    
+    /// Akkustand (0.0–1.0) für Geräte mit Akku (z. B. Saugroboter)
+    var battery: Double
+    
+    /// Gibt an, ob Wasserfluss aktiv ist (bei Ventilen)
+    var waterFlow: Bool
+    
+    /// Aktueller Stromverbrauch in Watt
+    var powerUsage: Int
 
-    // Erweiterte Parameter für realistische Energie- & Akku-Logik
-    var batteryDrainRate: Double = 0.05  // Akkuverbrauch pro Tick (RoboVac)
-    var batteryChargeRate: Double = 0.07  // Akkuaufladung pro Tick (RoboVac)
-    var chargingPowerUsage: Int = 45  // Stromverbrauch beim Laden (Watt)
-    var defaultWattage: Int = 100  // Basisverbrauch (Licht etc.)
+    // MARK: - Energieparameter
+    
+    /// Entladungsrate pro Simulations-Tick (z. B. Saugroboter)
+    var batteryDrainRate: Double = 0.05
+    
+    /// Ladegeschwindigkeit pro Tick, wenn Gerät am Strom hängt
+    var batteryChargeRate: Double = 0.07
+    
+    /// Stromverbrauch während des Ladevorgangs
+    var chargingPowerUsage: Int = 45
+    
+    /// Standard-Leistungsaufnahme (z. B. Licht = 100 W)
+    var defaultWattage: Int = 100
 
     // MARK: - Initialisierung
+    
+    /// Erstellt ein neues Smart-Device mit Standardwerten und konfigurierbaren Parametern.
     init(
         id: UUID = UUID(),
         name: String,
@@ -106,14 +153,18 @@ struct SmartDevice: Identifiable {
     }
 
     // MARK: - Energie- und Zustandslogik
-    /// Liefert den aktuellen Verbrauch abhängig vom Gerätestatus
+    /// Aktualisiert den Status und Energieverbrauch des Geräts abhängig vom Typ.
+    /// Diese Methode wird in regelmäßigen Intervallen aufgerufen (z. B. durch den Manager),
+    /// um dynamische Änderungen wie Akkuverbrauch, Temperatur oder Lichtstärke zu simulieren.
     mutating func updateStatus() {
         switch type {
 
         case .light:
+            // Licht verbraucht Energie nur, wenn es eingeschaltet ist
             powerUsage = isOn ? defaultWattage : 0
 
         case .thermostat:
+            // Energieverbrauch abhängig von der Zieltemperatur
             if isOn {
                 let delta = max(0, 22.0 - temperature)
                 powerUsage = delta > 0 ? Int(500 + delta * 100) : 50
@@ -122,26 +173,33 @@ struct SmartDevice: Identifiable {
             }
 
         case .lock:
+            // Elektronisches Schloss – minimaler Verbrauch
             powerUsage = isOn ? 10 : 0
 
         case .camera:
+            // Kamera aktiv = höherer Stromverbrauch
             powerUsage = isOn ? 80 : 0
 
         case .speaker:
+            // Lautsprecher – mittlerer Energiebedarf
             powerUsage = isOn ? 50 : 0
 
         case .plantSensor:
+            // Pflanzensensor – geringe Last, Feuchtigkeitswerte variieren
             powerUsage = isOn ? 5 : 0
             moisture = Double.random(in: 0.4...0.9)
 
         case .waterValve:
+            // Wasser-Ventil schaltet Wasserfluss und Energie um
             powerUsage = isOn ? 30 : 0
             waterFlow = isOn
 
         case .gameConsole:
+            // Spielekonsole mit konstanter Leistungsaufnahme
             powerUsage = isOn ? 150 : 0
 
         case .roboVacuum:
+            // Saugroboter simuliert Entladung und Aufladung
             if isOn {
                 battery -= batteryDrainRate
                 powerUsage = 80
@@ -159,9 +217,8 @@ struct SmartDevice: Identifiable {
             }
 
         case .householdAppliances:
-            // Haushaltsgeräte – z. B. Waschmaschine, Trockner, Kühlschrank
+            // Haushaltsgeräte: wechselnder Verbrauch je nach Phase
             if isOn {
-                // Simuliere unterschiedliche Energiephasen
                 let cyclePower = Int.random(in: 800...2000)
                 powerUsage = cyclePower
             } else {
@@ -170,7 +227,7 @@ struct SmartDevice: Identifiable {
             }
 
         case .entertainment:
-            // Unterhaltung – z. B. Fernseher, Beamer, Spielkonsole, Receiver
+            // Unterhaltungselektronik: variabler Verbrauch & Helligkeit
             if isOn {
                 powerUsage = Int.random(in: 60...200)
                 lightLevel = Double.random(in: 0.6...1.0)
@@ -182,6 +239,8 @@ struct SmartDevice: Identifiable {
     }
 
     // MARK: - Accessibility Helpers
+    /// Gibt eine sprechbare Statusbeschreibung für VoiceOver aus.
+    /// Hilfreich für Barrierefreiheit oder Debug-Ausgaben in der UI.
     var statusDescription: String {
         switch type {
         case .light:

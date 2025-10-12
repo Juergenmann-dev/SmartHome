@@ -1,8 +1,19 @@
 import SwiftUI
 
+// MARK: - StatusCheckView
+/// Übersicht aller Geräte- und Raumzustände im Smart Home.
+/// Verantwortlich für:
+/// - Anzeige aktiver Geräte, offener Türen, eingeschalteter Lichter und Heizungen.
+/// - Schnellaktionen („Haus verlassen“, „Türen zu“, „Lichter aus“).
+/// - Übersichtliche, adaptive UI mit Gradient-Hintergrund.
+/// - Direkte Gerätesteuerung über Buttons.
 struct StatusCheckView: View {
+    
+    /// Gemeinsame Geräte-Liste, die via @Binding mit der App synchronisiert ist.
+    /// Änderungen hier wirken sich sofort auf alle anderen Views aus.
     @Binding var devices: [SmartDevice]
     
+    // MARK: - Body
     var body: some View {
         NavigationView {
             ZStack {
@@ -35,7 +46,11 @@ struct StatusCheckView: View {
         .navigationViewStyle(StackNavigationViewStyle())
     }
     
-    // MARK: - Quick Actions
+    // MARK: - Schnellaktionen
+    /// Karte mit drei Hauptaktionen für den Alltag:
+    /// - Haus verlassen → alles ausschalten
+    /// - Türen schließen
+    /// - Lichter ausschalten
     private var quickActionsCard: some View {
         VStack(spacing: 16) {
             Label("Schnellaktionen", systemImage: "bolt.circle.fill")
@@ -83,6 +98,8 @@ struct StatusCheckView: View {
         .padding(.horizontal)
     }
     
+    // MARK: - Quick Button
+    /// Erstellt einen kleinen Aktionsbutton mit Icon, Gradient und optionaler VoiceOver-Beschreibung.
     private func quickButton(title: String, icon: String, gradient: LinearGradient, action: @escaping () -> Void, accessibility: String? = nil) -> some View {
         Button(action: action) {
             VStack(spacing: 8) {
@@ -113,6 +130,7 @@ struct StatusCheckView: View {
     }
     
     // MARK: - Aktive Geräte
+    /// Zeigt alle Geräte an, die aktuell aktiv sind (z. B. eingeschaltet oder im Ladevorgang).
     private var activeDevicesSection: some View {
         let activeDevices = devices.filter { device in
             device.isOn || (device.type == .roboVacuum && device.battery < 1.0)
@@ -133,6 +151,7 @@ struct StatusCheckView: View {
     }
     
     // MARK: - Offene Türen
+    /// Zeigt alle nicht verriegelten Türen an, mit Option zum Schließen.
     private var openDoorsSection: some View {
         let openDoors = devices.filter { $0.type == .lock && !$0.isLocked }
         
@@ -151,6 +170,7 @@ struct StatusCheckView: View {
     }
     
     // MARK: - Lichter an
+    /// Listet alle eingeschalteten Lichter im Haus auf.
     private var lightsOnSection: some View {
         let lightsOn = devices.filter { $0.type == .light && $0.isOn }
         
@@ -169,6 +189,7 @@ struct StatusCheckView: View {
     }
     
     // MARK: - Heizungen an
+    /// Zeigt alle aktiven Heizungen inklusive Temperatur an.
     private var heatingOnSection: some View {
         let heatingOn = devices.filter { $0.type == .thermostat && $0.isOn }
         
@@ -216,7 +237,8 @@ struct StatusCheckView: View {
         }
     }
     
-    // MARK: - Section Template
+    // MARK: - Template für Sektionen
+    /// Generische Card-Struktur für alle Statusabschnitte (Titel, Zähler, Inhalt oder Platzhalter).
     private func sectionCard<Content: View>(
         title: String,
         icon: String,
@@ -239,6 +261,7 @@ struct StatusCheckView: View {
             }
             
             if count == 0 {
+                // Wenn keine Geräte aktiv sind → Info-Zeile
                 HStack {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(emptyGradient)
@@ -256,6 +279,7 @@ struct StatusCheckView: View {
                         )
                 )
             } else {
+                // Wenn Geräte vorhanden sind → Liste anzeigen
                 content()
             }
         }
@@ -275,7 +299,8 @@ struct StatusCheckView: View {
         .padding(.horizontal)
     }
     
-    // MARK: - Helper Views
+    // MARK: - Gerätelisten / Helper Views
+    /// Zeile für ein Standardgerät (z. B. Licht, Saugroboter, etc.)
     private func deviceRow(device: SmartDevice, icon: String, gradient: LinearGradient) -> some View {
         HStack {
             Image(systemName: icon)
@@ -321,6 +346,7 @@ struct StatusCheckView: View {
         )
     }
     
+    /// Zeile für offene Türen mit Schließen-Button.
     private func doorRow(device: SmartDevice) -> some View {
         HStack {
             Image(systemName: "lock.open.fill")
@@ -364,7 +390,8 @@ struct StatusCheckView: View {
         )
     }
     
-    // MARK: - Actions (unverändert)
+    // MARK: - Aktionen
+    /// Schaltet alle Geräte aus, schließt Türen und senkt Heizungen.
     private func allesAusschalten() {
         withAnimation {
             for i in devices.indices {
@@ -382,6 +409,7 @@ struct StatusCheckView: View {
         }
     }
     
+    /// Verriegelt alle Türen im Haus.
     private func alleTuerenZu() {
         withAnimation {
             for i in devices.indices where devices[i].type == .lock {
@@ -390,6 +418,7 @@ struct StatusCheckView: View {
         }
     }
     
+    /// Schaltet alle Lichter im Haus aus.
     private func alleLichterAus() {
         withAnimation {
             for i in devices.indices where devices[i].type == .light {

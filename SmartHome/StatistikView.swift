@@ -2,13 +2,23 @@ import SwiftUI
 import Charts
 import Combine
 
+// MARK: - StatistikView
+/// Hauptansicht für Energie- und Verbrauchsstatistiken.
+/// Verantwortlich für:
+/// - Anzeige der simulierten Zeit und Geschwindigkeit.
+/// - Echtzeit-Auswertung von Energieproduktion, Verbrauch, Wasser und Heizung.
+/// - Darstellung von Speicherstand (Autarkie) und interaktiven Charts.
+/// - Integration mit dem `StatisticManager` über @EnvironmentObject.
 struct StatistikView: View {
+    
+    /// Zugriff auf die zentrale Statistik-Logik (EnvironmentObject aus App-Root)
     @EnvironmentObject var stats: StatisticManager
     
+    // MARK: - Body
     var body: some View {
         NavigationView {
             ZStack {
-                // Hintergrund aus Kostenbilanz übernehmen
+                // Hintergrund (analog zur Kostenbilanz)
                 LinearGradient(
                     colors: [
                         Color(.systemBackground),
@@ -37,9 +47,10 @@ struct StatistikView: View {
     }
     
     // MARK: - Simulierte Zeit Card
+    /// Zeigt die aktuelle Simulationszeit und den Geschwindigkeitsmodus (normal oder beschleunigt).
     private var simulationTimeCard: some View {
         HStack(spacing: 16) {
-            // Icon mit Animation
+            // MARK: - Icon mit Animation
             ZStack {
                 Circle()
                     .fill(stats.acceleratedMode ? LinearGradient.heatingGradient : LinearGradient.primaryGradient)
@@ -53,7 +64,7 @@ struct StatistikView: View {
                     .symbolEffect(.pulse, options: .repeating, value: stats.acceleratedMode)
             }
             
-            // Zeit Info
+            // MARK: - Zeit & Info
             VStack(alignment: .leading, spacing: 4) {
                 Text(stats.simulatedTimeString)
                     .font(.title2)
@@ -67,6 +78,7 @@ struct StatistikView: View {
                         .foregroundStyle(Color.secondary)
                     
                     if stats.acceleratedMode {
+                        // Geschwindigkeitshinweis
                         HStack(spacing: 4) {
                             Image(systemName: "forward.fill")
                                 .font(.caption2)
@@ -94,7 +106,8 @@ struct StatistikView: View {
             
             Spacer()
             
-            // Toggle Button
+            // MARK: - Toggle Button
+            /// Startet oder pausiert die Simulation.
             Button {
                 withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
                     stats.toggleAcceleratedMode()
@@ -135,6 +148,7 @@ struct StatistikView: View {
     }
     
     // MARK: - Energieübersicht
+    /// Zeigt zusammengefasste Echtzeitwerte: Solarerzeugung, Stromverbrauch, Heizung und Wasser.
     private var energieÜbersicht: some View {
         VStack(spacing: 16) {
             Label("Energie- & Verbrauchsübersicht", systemImage: "chart.bar.fill")
@@ -143,6 +157,7 @@ struct StatistikView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             
             VStack(spacing: 12) {
+                // Erste Zeile: Solar + Strom
                 HStack(spacing: 12) {
                     infoCard(
                         icon: "sun.max.fill",
@@ -160,6 +175,7 @@ struct StatistikView: View {
                     )
                 }
                 
+                // Zweite Zeile: Heizung + Wasser
                 HStack(spacing: 12) {
                     infoCard(
                         icon: "flame.fill",
@@ -182,12 +198,14 @@ struct StatistikView: View {
     }
     
     // MARK: - Autarkiespeicher
+    /// Visualisiert den Ladezustand des Energiespeichers mit Fortschrittsbalken.
     private var autarkieSpeicher: some View {
         VStack(alignment: .leading, spacing: 16) {
             Label("Autarkiespeicher", systemImage: "bolt.batteryblock.fill")
                 .font(.headline)
                 .foregroundStyle(LinearGradient.autarkieGradient)
             
+            // Fortschrittsanzeige
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: 8)
                     .fill(Color(.systemGray5))
@@ -214,19 +232,19 @@ struct StatistikView: View {
             .accessibilityLabel("Speicherstand")
             .accessibilityValue("\(Int((stats.currentAutarkieLevel / stats.maxAutarkieCapacity) * 100)) Prozent")
             
+            // Status & Werte
             HStack {
                 Label(stats.autarkieStatusText, systemImage: "battery.100")
                     .font(.caption)
                     .foregroundStyle(Color.secondary)
                 Spacer()
-                Text(String(format: "%.2f / %.2f kWh",
-                            stats.currentAutarkieLevel,
-                            stats.maxAutarkieCapacity))
+                Text(String(format: "%.2f / %.2f kWh", stats.currentAutarkieLevel, stats.maxAutarkieCapacity))
                     .font(.caption)
                     .foregroundStyle(Color.secondary)
                     .monospacedDigit()
             }
             
+            // Anpassung der Kapazität
             VStack(alignment: .leading, spacing: 8) {
                 HStack {
                     Text("Speichergröße")
@@ -261,42 +279,20 @@ struct StatistikView: View {
         .padding(.horizontal)
     }
     
-    // MARK: - Live-Charts
+    // MARK: - Energie-Charts
+    /// Zeigt Echtzeit-Graphen für Solar, Strom, Heizung und Wasser an.
     private var energieCharts: some View {
         VStack(spacing: 20) {
-            energieChart(
-                icon: "sun.max.fill",
-                title: "Solar Erzeugung",
-                data: stats.solarData,
-                gradient: LinearGradient.solarGradient,
-                maxY: 35000
-            )
-            energieChart(
-                icon: "bolt.fill",
-                title: "Strom Verbrauch",
-                data: stats.powerData,
-                gradient: LinearGradient.stromGradient,
-                maxY: 800
-            )
-            energieChart(
-                icon: "flame.fill",
-                title: "Heizung",
-                data: stats.heatingData,
-                gradient: LinearGradient.heatingGradient,
-                maxY: 150
-            )
-            energieChart(
-                icon: "drop.fill",
-                title: "Wasserverbrauch",
-                data: stats.waterData,
-                gradient: LinearGradient.waterGradient,
-                maxY: 60
-            )
+            energieChart(icon: "sun.max.fill", title: "Solar Erzeugung", data: stats.solarData, gradient: LinearGradient.solarGradient, maxY: 35000)
+            energieChart(icon: "bolt.fill", title: "Strom Verbrauch", data: stats.powerData, gradient: LinearGradient.stromGradient, maxY: 800)
+            energieChart(icon: "flame.fill", title: "Heizung", data: stats.heatingData, gradient: LinearGradient.heatingGradient, maxY: 150)
+            energieChart(icon: "drop.fill", title: "Wasserverbrauch", data: stats.waterData, gradient: LinearGradient.waterGradient, maxY: 60)
         }
         .padding(.horizontal)
     }
     
-    // MARK: - InfoCard (Kostenbilanz-Design)
+    // MARK: - InfoCard (Mini-Datenanzeige)
+    /// Kleine Karte für Einzelwerte (z. B. Solarleistung oder Verbrauch).
     private func infoCard(icon: String, title: String, value: Double, unit: String, gradient: LinearGradient) -> some View {
         VStack(spacing: 8) {
             Image(systemName: icon)
@@ -333,7 +329,8 @@ struct StatistikView: View {
         .accessibilityLabel("\(title): \(String(format: "%.0f", value)) \(unit)")
     }
     
-    // MARK: - Einzeldiagramm (Kostenbilanz-Stil)
+    // MARK: - Energiechart
+    /// Generisches Liniendiagramm für Live-Daten (z. B. Solar, Strom, Wasser).
     private func energieChart(icon: String, title: String, data: [StatisticManager.EnergyPoint], gradient: LinearGradient, maxY: Double) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Label(title, systemImage: icon)

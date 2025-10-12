@@ -1,8 +1,19 @@
 import SwiftUI
 
+// MARK: - SmartDeviceView
+/// Einzelansicht für ein Smart-Home-Gerät.
+/// Verantwortlich für:
+/// - Darstellung von Icon, Name, Raum und Gerätestatus.
+/// - Interaktive Steuerung (z. B. Schalter, Slider, Buttons).
+/// - Dynamische Anpassung von Farben, Symbolen und Animationen.
+/// - Barrierefreie Labels (VoiceOver-Unterstützung).
 struct SmartDeviceView: View {
+    
+    /// Bindung auf ein einzelnes `SmartDevice`.
+    /// Änderungen hier aktualisieren automatisch den Gerätezustand in der Elternansicht.
     @Binding var device: SmartDevice
 
+    // MARK: - View Body
     var body: some View {
         VStack(spacing: AppSpacing.md) {
             iconHeader
@@ -15,6 +26,7 @@ struct SmartDeviceView: View {
     }
     
     // MARK: - Icon Header
+    /// Zeigt das Hauptsymbol des Geräts mit Farbverlauf, Animation und Helligkeitseffekt.
     private var iconHeader: some View {
         VStack(spacing: AppSpacing.md) {
             ZStack {
@@ -33,6 +45,7 @@ struct SmartDeviceView: View {
     }
     
     // MARK: - Device Info
+    /// Zeigt den Gerätenamen, den Raum und den Typ unter dem Symbol.
     private var deviceInfo: some View {
         VStack(spacing: AppSpacing.xs) {
             Text(device.name)
@@ -52,11 +65,14 @@ struct SmartDeviceView: View {
     }
 
     // MARK: - Controls
+    /// Dynamische Steuerungsansicht basierend auf dem Gerätetyp.
+    /// Je nach Typ: Toggle, Button, Slider oder Sensoranzeige.
     @ViewBuilder
     private var control: some View {
         switch device.type {
+            
+        // MARK: Licht / Kamera / Speaker / Konsole / Unterhaltung
         case .light, .camera, .speaker, .gameConsole, .entertainment:
-            // ✅ BEHOBEN: Duplikates Icon entfernt
             VStack(spacing: AppSpacing.sm) {
                 Toggle("", isOn: $device.isOn)
                     .labelsHidden()
@@ -79,6 +95,7 @@ struct SmartDeviceView: View {
             .accessibilityLabel("\(device.name), \(device.isOn ? "eingeschaltet" : "ausgeschaltet"), \(device.powerUsage) Watt")
             .accessibilityAddTraits(.isButton)
 
+        // MARK: Thermostat
         case .thermostat:
             VStack(spacing: AppSpacing.sm) {
                 Toggle("", isOn: $device.isOn)
@@ -110,6 +127,7 @@ struct SmartDeviceView: View {
                 }
             }
 
+        // MARK: Schloss
         case .lock:
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
@@ -132,8 +150,10 @@ struct SmartDeviceView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(device.isLocked ? "Tür verriegelt. Tippen zum Öffnen" : "Tür geöffnet. Tippen zum Verriegeln")
 
+        // MARK: Pflanzensensor
         case .plantSensor:
             VStack(spacing: 6) {
+                // Feuchtigkeit
                 HStack {
                     Image(systemName: "drop.fill")
                         .font(AppTypography.caption2)
@@ -147,6 +167,7 @@ struct SmartDeviceView: View {
                 .accessibilityElement(children: .combine)
                 .accessibilityLabel("Feuchtigkeit \(Int(device.moisture * 100)) Prozent")
                 
+                // Lichtstärke
                 HStack {
                     Image(systemName: "sun.max.fill")
                         .font(AppTypography.caption2)
@@ -161,6 +182,7 @@ struct SmartDeviceView: View {
                 .accessibilityLabel("Lichtstärke \(Int(device.lightLevel * 100)) Prozent")
             }
 
+        // MARK: Wasser-Ventil
         case .waterValve:
             Button {
                 withAnimation(.easeInOut(duration: 0.2)) {
@@ -183,8 +205,10 @@ struct SmartDeviceView: View {
             .buttonStyle(.plain)
             .accessibilityLabel(device.waterFlow ? "Wasser läuft. Tippen zum Stoppen" : "Wasser gestoppt. Tippen zum Starten")
 
+        // MARK: Saugroboter
         case .roboVacuum:
             VStack(spacing: AppSpacing.sm) {
+                // Start/Pause-Button
                 Button {
                     withAnimation(.easeInOut(duration: 0.2)) {
                         device.isOn.toggle()
@@ -205,6 +229,7 @@ struct SmartDeviceView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(device.isOn ? "Saugroboter pausieren" : "Saugroboter starten")
 
+                // Akku-Anzeige
                 HStack {
                     Image(systemName: "battery.100")
                         .font(AppTypography.caption2)
@@ -218,6 +243,7 @@ struct SmartDeviceView: View {
                 .accessibilityLabel("Akkustand \(Int(device.battery * 100)) Prozent")
             }
 
+        // MARK: Haushaltsgeräte
         case .householdAppliances:
             VStack(spacing: AppSpacing.sm) {
                 Toggle("Start", isOn: $device.isOn)
@@ -241,7 +267,8 @@ struct SmartDeviceView: View {
         }
     }
 
-    // MARK: - Device Gradient
+    // MARK: - Farbverläufe
+    /// Liefert den passenden Farbverlauf je nach Gerätekategorie und Zustand.
     private var deviceGradient: LinearGradient {
         switch device.type {
         case .light:
@@ -263,6 +290,8 @@ struct SmartDeviceView: View {
         }
     }
 
+    // MARK: - Schattenfarbe
+    /// Definiert die Schattenfarbe der Karte, abgestimmt auf den Gerätezustand.
     private var shadowColor: Color {
         switch device.type {
         case .light:
